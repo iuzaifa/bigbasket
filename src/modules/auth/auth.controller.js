@@ -43,7 +43,7 @@ const resendEmailVerification = async (req, res) => {
 
 // Mark the account's email address verified using the URL token.
 const verifyEmail = async (req, res) => {
-  await authService.verifyEmail(req.params.token);
+  await authService.verifyEmail(req.body.token);
   return res.status(200).json(new ApiResponse(MESSAGES.EMAIL_VERIFIED, {}));
 };
 

@@ -95,22 +95,24 @@ const resetPassword = async (token, newPassword) => {
   await user.save();
 };
 
-// Create and email a replacement verification token for an unverified account.
+// Create and email a replacement verification token for an unverified or pending email.
 const resendEmailVerification = async (user) => {
-  if (user.isEmailVerified) {
+  const account = await User.findById(user.id).select('+pendingEmail');
+  if (!account) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
+  if (account.isEmailVerified && !account.pendingEmail) {
     throw new ApiError(400, 'EMAIL_ALREADY_VERIFIED', MESSAGES.EMAIL_ALREADY_VERIFIED);
   }
-  const token = user.createEmailVerificationToken();
-  await user.save();
-  await emailService.sendVerificationEmail(user, token);
+  const token = account.createEmailVerificationToken();
+  await account.save();
+  await emailService.sendVerificationEmail(account, token, account.pendingEmail || account.email);
 };
 
-// Verify the one-time token and mark the matching account's email as verified.
+// Verify the one-time token and activate a pending email change when one exists.
 const verifyEmail = async (token) => {
   const user = await User.findOne({
     emailVerificationTokenHash: hashToken(token),
     emailVerificationExpires: { $gt: new Date() },
-  }).select('+emailVerificationTokenHash +emailVerificationExpires');
+  }).select('+emailVerificationTokenHash +emailVerificationExpires +pendingEmail');
 
   if (!user) {
     throw new ApiError(
@@ -118,6 +120,18 @@ const verifyEmail = async (token) => {
       'INVALID_VERIFICATION_TOKEN',
       MESSAGES.INVALID_OR_EXPIRED_VERIFICATION_TOKEN,
     );
+  }
+
+  if (user.pendingEmail) {
+    const existingUser = await User.exists({
+      email: user.pendingEmail,
+      _id: { $ne: user._id },
+    });
+    if (existingUser) {
+      throw new ApiError(409, 'EMAIL_ALREADY_EXISTS', MESSAGES.EMAIL_ALREADY_EXISTS);
+    }
+    user.email = user.pendingEmail;
+    user.pendingEmail = undefined;
   }
 
   user.isEmailVerified = true;

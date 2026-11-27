@@ -20,12 +20,12 @@ const getTransporter = () => {
 };
 
 // Send a token link by email, logging it only in development when SMTP is unavailable.
-const sendEmail = async ({ user, token, path, subject, text }) => {
+const sendEmail = async ({ user, recipient = user.email, token, path, subject, text }) => {
   const link = `${config.clientUrl.replace(/\/$/, '')}/${path}/${encodeURIComponent(token)}`;
   const transport = getTransporter();
   if (!transport) {
     if (config.env === 'development') {
-      console.info(`${subject} for ${user.email}: ${link}`);
+      console.info(`${subject} for ${recipient}: ${link}`);
       return;
     }
     throw new Error(MESSAGES.SMTP_CONFIG_REQUIRED);
@@ -33,17 +33,18 @@ const sendEmail = async ({ user, token, path, subject, text }) => {
 
   await transport.sendMail({
     from: config.smtp.from || config.smtp.user,
-    to: user.email,
+    to: recipient,
     subject,
     text: `${text}\n\n${link}`,
   });
 };
 
 module.exports = {
-  // Deliver an account email-verification link.
-  sendVerificationEmail: (user, token) =>
+  // Deliver an account email-verification link to its current or pending email address.
+  sendVerificationEmail: (user, token, recipient = user.email) =>
     sendEmail({
       user,
+      recipient,
       token,
       path: 'verify-email',
       subject: MESSAGES.EMAIL_VERIFY_SUBJECT,

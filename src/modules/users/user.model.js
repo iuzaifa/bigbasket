@@ -43,6 +43,7 @@ const userSchema = new mongoose.Schema(
     // Account state
     isActive: { type: Boolean, default: true },
     isEmailVerified: { type: Boolean, default: false },
+    pendingEmail: { type: String, lowercase: true, trim: true, select: false },
     deletionRequestedAt: { type: Date, default: null },
     lastLoginAt: Date,
 
@@ -64,6 +65,7 @@ const userSchema = new mongoose.Schema(
         delete ret.refreshTokenHash;
         delete ret.emailVerificationTokenHash;
         delete ret.emailVerificationExpires;
+        delete ret.pendingEmail;
         delete ret.passwordResetTokenHash;
         delete ret.passwordResetExpires;
         delete ret.__v;

@@ -26,20 +26,22 @@ const BASE_PATHS = Object.freeze({
 const ENDPOINTS = Object.freeze({
   HEALTH: '/health',
   AUTH: Object.freeze({
-    SESSIONS: '/sessions',
-    CURRENT_SESSION: '/sessions/current',
-    TOKENS: '/tokens',
-    PASSWORD_RESETS: '/password-resets',
-    PASSWORD_RESET_BY_TOKEN: '/password-resets/:token',
-    EMAIL_VERIFICATIONS: '/email-verifications',
-    EMAIL_VERIFICATION_BY_TOKEN: '/email-verifications/:token',
+    LOGIN: '/login',
+    LOGOUT: '/logout',
+    REFRESH_TOKEN: '/refreshtoken',
+    REQUEST_PASSWORD_RESET: '/forgotpassword',
+    RESET_PASSWORD: '/resetpassword/:token',
+    RESEND_EMAIL_VERIFICATION: '/resendverification',
+    VERIFY_EMAIL: '/verifyemail',
   }),
   USERS: Object.freeze({
-    ROOT: '/',
+    REGISTER: '/register',
+    LIST: '/users',
     ME: '/me',
-    ME_PASSWORD: '/me/password',
-    BY_ID: '/:userId',
-    STATUS: '/:userId/status',
+    UPDATE_EMAIL: '/updateemail',
+    CHANGE_PASSWORD: '/changepassword',
+    BY_ID: '/users/:userId',
+    STATUS: '/users/:userId/status',
   }),
 });
 

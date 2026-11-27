@@ -48,6 +48,26 @@ const register = async (input) => {
   return toSafeUser(user);
 };
 
+// Store a proposed email privately and send a verification link to that address.
+const updateEmail = async (userId, email) => {
+  const user = await User.findById(userId);
+  if (!user) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
+  if (user.email === email) {
+    throw new ApiError(400, 'EMAIL_UNCHANGED', MESSAGES.EMAIL_UNCHANGED);
+  }
+
+  const existingUser = await User.exists({ email, _id: { $ne: user._id } });
+  if (existingUser) {
+    throw new ApiError(409, 'EMAIL_ALREADY_EXISTS', MESSAGES.EMAIL_ALREADY_EXISTS);
+  }
+
+  user.pendingEmail = email;
+  const token = user.createEmailVerificationToken();
+  await user.save();
+  await emailService.sendVerificationEmail(user, token, email);
+  return { pendingEmail: email };
+};
+
 // Find a user by ID and return only the safe profile fields.
 const getMe = async (userId) => {
   const user = await User.findById(userId);
@@ -166,6 +186,7 @@ const deleteUser = async (adminId, userId) => {
 module.exports = {
   toSafeUser,
   register,
+  updateEmail,
   getMe,
   updateProfile,
   changePassword,

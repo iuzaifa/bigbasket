@@ -8,6 +8,12 @@ const register = async (req, res) => {
   return res.status(201).json(new ApiResponse(MESSAGES.USER_REGISTERED, { user }));
 };
 
+// Start an authenticated email change and return the address awaiting verification.
+const updateEmail = async (req, res) => {
+  const result = await userService.updateEmail(req.user.id, req.body.email);
+  return res.status(202).json(new ApiResponse(MESSAGES.EMAIL_CHANGE_VERIFICATION_SENT, result));
+};
+
 // Return the authenticated user's safe profile.
 const getMe = async (req, res) =>
   res
@@ -69,6 +75,7 @@ const deleteUser = async (req, res) => {
 
 module.exports = {
   register,
+  updateEmail,
   getMe,
   updateMe,
   changePassword,

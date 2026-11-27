@@ -27,7 +27,7 @@ module.exports = {
   resetPasswordParams: Joi.object({
     token: Joi.string().hex().length(64).required(),
   }),
-  verifyEmailParams: Joi.object({
+  verifyEmail: Joi.object({
     token: Joi.string().hex().length(64).required(),
   }),
 };

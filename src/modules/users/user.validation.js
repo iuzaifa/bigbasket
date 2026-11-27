@@ -33,6 +33,9 @@ module.exports = {
     password: password.required(),
     phone: profileFields.phone.optional(),
   }),
+  updateEmail: Joi.object({
+    email: Joi.string().email().lowercase().trim().required(),
+  }),
   replaceProfile: Joi.object({
     name: profileFields.name.required(),
     phone: profileFields.phone.required(),
