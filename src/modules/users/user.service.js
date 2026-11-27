@@ -1,0 +1,166 @@
+/**
+ * @typedef {{ name: string, email: string, password: string, phone?: string }} RegisterInput
+ * @typedef {{ name: string, phone: string, avatar: object|null }} UpdateProfileInput
+ * @typedef {{ currentPassword: string, newPassword: string }} ChangePasswordInput
+ * @typedef {{ page: number, limit: number, role?: string, isActive?: boolean, isEmailVerified?: boolean, q?: string, sortBy: string, sortOrder: string }} ListUsersQuery
+ * @template T
+ * @typedef {{ data: T[], meta: { page: number, limit: number, totalItems: number, totalPages: number } }} PaginatedResult
+ * @typedef {{ id: string, name: string, email: string, phone?: string, avatar?: object, role: string, isActive: boolean, isEmailVerified: boolean, deletionRequestedAt?: Date, lastLoginAt?: Date, createdAt: Date, updatedAt: Date }} SafeUser
+ */
+const User = require('./user.model');
+const { ROLE } = require('../../enums');
+const ApiError = require('../../utils/ApiError');
+const { MESSAGES } = require('../../constants');
+const { createTokenPair, hashToken } = require('../../utils/token');
+const { getPagination, getPaginationMeta } = require('../../utils/pagination');
+const emailService = require('../../services/email.service');
+
+/** @param {object} user @returns {SafeUser} */
+const toSafeUser = (user) => ({
+  id: user.id || user._id.toString(),
+  name: user.name,
+  email: user.email,
+  ...(user.phone !== undefined && { phone: user.phone }),
+  ...(user.avatar !== undefined && { avatar: user.avatar }),
+  role: user.role,
+  isActive: user.isActive,
+  isEmailVerified: user.isEmailVerified,
+  ...(user.deletionRequestedAt && { deletionRequestedAt: user.deletionRequestedAt }),
+  ...(user.lastLoginAt && { lastLoginAt: user.lastLoginAt }),
+  createdAt: user.createdAt,
+  updatedAt: user.updatedAt,
+});
+
+/** @param {RegisterInput} input */
+const register = async (input) => {
+  const user = await User.create({
+    name: input.name,
+    email: input.email,
+    password: input.password,
+    phone: input.phone,
+    role: ROLE.USER,
+  });
+  const token = user.createEmailVerificationToken();
+  await user.save();
+  await emailService.sendVerificationEmail(user, token);
+  return toSafeUser(user);
+};
+
+const getMe = async (userId) => {
+  const user = await User.findById(userId);
+  if (!user) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
+  return toSafeUser(user);
+};
+
+/** @param {string} userId @param {UpdateProfileInput} changes */
+const updateProfile = async (userId, changes) => {
+  const user = await User.findById(userId);
+  if (!user) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
+
+  for (const field of ['name', 'phone', 'avatar']) {
+    if (Object.hasOwn(changes, field)) user[field] = changes[field];
+  }
+  await user.save();
+  return toSafeUser(user);
+};
+
+/** @param {string} userId @param {ChangePasswordInput} input */
+const changePassword = async (userId, input) => {
+  const user = await User.findById(userId).select('+password');
+  if (!user || !(await user.comparePassword(input.currentPassword))) {
+    throw new ApiError(401, 'INVALID_CREDENTIALS', MESSAGES.PASSWORD_MISMATCH);
+  }
+  if (await user.comparePassword(input.newPassword)) {
+    throw new ApiError(400, 'PASSWORD_REUSE', MESSAGES.PASSWORD_REUSE);
+  }
+
+  user.password = input.newPassword;
+  user.refreshTokenHash = undefined;
+  await user.save();
+  const tokens = createTokenPair(user.id);
+  user.refreshTokenHash = hashToken(tokens.refreshToken);
+  await user.save();
+  return { user: toSafeUser(user), ...tokens };
+};
+
+const requestDeletion = async (userId, password) => {
+  const user = await User.findById(userId).select('+password');
+  if (!user || !(await user.comparePassword(password))) {
+    throw new ApiError(401, 'INVALID_CREDENTIALS', MESSAGES.PASSWORD_MISMATCH);
+  }
+  user.deletionRequestedAt = new Date();
+  user.refreshTokenHash = undefined;
+  await user.save();
+};
+
+/** @param {ListUsersQuery} query @returns {Promise<PaginatedResult<SafeUser>>} */
+const listUsers = async (query) => {
+  const { page, limit, skip } = getPagination(query);
+  const filter = {};
+  if (query.role) filter.role = query.role;
+  if (query.isActive !== undefined) filter.isActive = query.isActive;
+  if (query.isEmailVerified !== undefined) filter.isEmailVerified = query.isEmailVerified;
+  if (query.q) {
+    const escaped = query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const search = new RegExp(escaped, 'i');
+    filter.$or = [{ name: search }, { email: search }];
+  }
+
+  const sort = { [query.sortBy || 'createdAt']: query.sortOrder === 'asc' ? 1 : -1 };
+  const [users, totalItems] = await Promise.all([
+    User.find(filter).sort(sort).skip(skip).limit(limit),
+    User.countDocuments(filter),
+  ]);
+  return {
+    data: users.map(toSafeUser),
+    meta: getPaginationMeta(page, limit, totalItems),
+  };
+};
+
+const getUserById = async (userId) => {
+  const user = await User.findById(userId);
+  if (!user) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
+  return toSafeUser(user);
+};
+
+const updateUserStatus = async (adminId, userId, isActive) => {
+  if (adminId === userId && !isActive) {
+    throw new ApiError(
+      400,
+      'SELF_DEACTIVATION_FORBIDDEN',
+      MESSAGES.CURRENT_ADMIN_DEACTIVATE_FORBIDDEN,
+    );
+  }
+
+  const user = await User.findById(userId).select('+refreshTokenHash');
+  if (!user) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
+  user.isActive = isActive;
+  if (!isActive) user.refreshTokenHash = undefined;
+  await user.save();
+  return toSafeUser(user);
+};
+
+const deleteUser = async (adminId, userId) => {
+  if (adminId === userId) {
+    throw new ApiError(400, 'SELF_DELETE_FORBIDDEN', MESSAGES.CURRENT_USER_DELETE_FORBIDDEN);
+  }
+  const user = await User.findById(userId);
+  if (!user) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
+  if (user.role === ROLE.ADMIN && (await User.countDocuments({ role: ROLE.ADMIN })) <= 1) {
+    throw new ApiError(400, 'LAST_ADMIN_DELETE_FORBIDDEN', MESSAGES.LAST_ADMIN_DELETE_FORBIDDEN);
+  }
+  await User.deleteOne({ _id: user._id });
+};
+
+module.exports = {
+  toSafeUser,
+  register,
+  getMe,
+  updateProfile,
+  changePassword,
+  requestDeletion,
+  listUsers,
+  getUserById,
+  updateUserStatus,
+  deleteUser,
+};
