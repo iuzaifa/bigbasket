@@ -2,7 +2,10 @@ require('dotenv').config();
 
 const required = ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'];
 
-const missing = required.filter((key) => !process.env[key]);
+const missing = required.filter(
+  // Keep the names of required settings that are not configured in the environment.
+  (key) => !process.env[key],
+);
 if (missing.length > 0) {
   throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
 }

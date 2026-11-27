@@ -3,6 +3,7 @@ const ApiError = require('../utils/ApiError');
 const { MESSAGES } = require('../constants');
 const { verifyAccessToken } = require('../utils/token');
 
+// Validate the bearer access token, reload its active user, and attach that user to the request.
 module.exports = async (req, res, next) => {
   let payload;
   try {

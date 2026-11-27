@@ -1,4 +1,5 @@
 class ApiResponse {
+  // Standardize successful API responses and include pagination metadata when supplied.
   constructor(message, data, meta) {
     this.success = true;
     this.message = message;

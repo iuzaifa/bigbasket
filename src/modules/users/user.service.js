@@ -15,6 +15,7 @@ const { createTokenPair, hashToken } = require('../../utils/token');
 const { getPagination, getPaginationMeta } = require('../../utils/pagination');
 const emailService = require('../../services/email.service');
 
+// Shape a database user document into the fields safe to expose through the API.
 /** @param {object} user @returns {SafeUser} */
 const toSafeUser = (user) => ({
   id: user.id || user._id.toString(),
@@ -31,6 +32,7 @@ const toSafeUser = (user) => ({
   updatedAt: user.updatedAt,
 });
 
+// Create a standard user account, persist its email token, and send verification.
 /** @param {RegisterInput} input */
 const register = async (input) => {
   const user = await User.create({
@@ -46,12 +48,14 @@ const register = async (input) => {
   return toSafeUser(user);
 };
 
+// Find a user by ID and return only the safe profile fields.
 const getMe = async (userId) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
   return toSafeUser(user);
 };
 
+// Update only supplied editable profile fields, preserving omitted fields.
 /** @param {string} userId @param {UpdateProfileInput} changes */
 const updateProfile = async (userId, changes) => {
   const user = await User.findById(userId);
@@ -64,6 +68,7 @@ const updateProfile = async (userId, changes) => {
   return toSafeUser(user);
 };
 
+// Verify the current password, reject password reuse, and rotate credentials.
 /** @param {string} userId @param {ChangePasswordInput} input */
 const changePassword = async (userId, input) => {
   const user = await User.findById(userId).select('+password');
@@ -83,6 +88,7 @@ const changePassword = async (userId, input) => {
   return { user: toSafeUser(user), ...tokens };
 };
 
+// Verify the account password, mark a deletion request, and revoke refresh access.
 const requestDeletion = async (userId, password) => {
   const user = await User.findById(userId).select('+password');
   if (!user || !(await user.comparePassword(password))) {
@@ -93,6 +99,7 @@ const requestDeletion = async (userId, password) => {
   await user.save();
 };
 
+// Apply validated filters and pagination, then fetch records and total count together.
 /** @param {ListUsersQuery} query @returns {Promise<PaginatedResult<SafeUser>>} */
 const listUsers = async (query) => {
   const { page, limit, skip } = getPagination(query);
@@ -101,6 +108,7 @@ const listUsers = async (query) => {
   if (query.isActive !== undefined) filter.isActive = query.isActive;
   if (query.isEmailVerified !== undefined) filter.isEmailVerified = query.isEmailVerified;
   if (query.q) {
+    // Escape search input so it is treated as literal text rather than a regex pattern.
     const escaped = query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const search = new RegExp(escaped, 'i');
     filter.$or = [{ name: search }, { email: search }];
@@ -117,12 +125,14 @@ const listUsers = async (query) => {
   };
 };
 
+// Retrieve a user's safe profile by ID, returning not-found for a missing account.
 const getUserById = async (userId) => {
   const user = await User.findById(userId);
   if (!user) throw new ApiError(404, 'NOT_FOUND', MESSAGES.NOT_FOUND);
   return toSafeUser(user);
 };
 
+// Change account activity while preventing an administrator from disabling themselves.
 const updateUserStatus = async (adminId, userId, isActive) => {
   if (adminId === userId && !isActive) {
     throw new ApiError(
@@ -140,6 +150,7 @@ const updateUserStatus = async (adminId, userId, isActive) => {
   return toSafeUser(user);
 };
 
+// Delete another user, while protecting the acting admin and the last admin account.
 const deleteUser = async (adminId, userId) => {
   if (adminId === userId) {
     throw new ApiError(400, 'SELF_DELETE_FORBIDDEN', MESSAGES.CURRENT_USER_DELETE_FORBIDDEN);

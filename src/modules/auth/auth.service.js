@@ -10,9 +10,11 @@ const { MESSAGES } = require('../../constants');
 const { hashToken, createTokenPair, verifyRefreshToken } = require('../../utils/token');
 const emailService = require('../../services/email.service');
 
+// Build the same generic credentials error for unknown users and wrong passwords.
 const invalidCredentials = () =>
   new ApiError(401, 'INVALID_CREDENTIALS', MESSAGES.INVALID_CREDENTIALS);
 
+// Validate credentials, update login metadata, and persist the hashed refresh token.
 /** @param {LoginInput} input */
 const login = async ({ email, password }) => {
   const user = await User.findOne({ email }).select('+password');
@@ -27,6 +29,7 @@ const login = async ({ email, password }) => {
   return { user: userService.toSafeUser(user), ...tokens };
 };
 
+// Verify and rotate a refresh token while rejecting revoked or inactive accounts.
 const refresh = async (refreshToken) => {
   let payload;
   try {
@@ -58,11 +61,13 @@ const refresh = async (refreshToken) => {
   return { user: userService.toSafeUser(user), ...tokens };
 };
 
+// Revoke the authenticated user's refresh token in the database.
 const logout = async (user) => {
   user.refreshTokenHash = undefined;
   await user.save();
 };
 
+// Save and email a one-time reset token only for an active account.
 const requestPasswordReset = async (email) => {
   const user = await User.findOne({ email });
   if (!user || !user.isActive) return;
@@ -72,6 +77,7 @@ const requestPasswordReset = async (email) => {
   await emailService.sendPasswordResetEmail(user, token);
 };
 
+// Verify the reset token, update the password, and revoke prior refresh tokens.
 const resetPassword = async (token, newPassword) => {
   const user = await User.findOne({
     passwordResetTokenHash: hashToken(token),
@@ -89,6 +95,7 @@ const resetPassword = async (token, newPassword) => {
   await user.save();
 };
 
+// Create and email a replacement verification token for an unverified account.
 const resendEmailVerification = async (user) => {
   if (user.isEmailVerified) {
     throw new ApiError(400, 'EMAIL_ALREADY_VERIFIED', MESSAGES.EMAIL_ALREADY_VERIFIED);
@@ -98,6 +105,7 @@ const resendEmailVerification = async (user) => {
   await emailService.sendVerificationEmail(user, token);
 };
 
+// Verify the one-time token and mark the matching account's email as verified.
 const verifyEmail = async (token) => {
   const user = await User.findOne({
     emailVerificationTokenHash: hashToken(token),

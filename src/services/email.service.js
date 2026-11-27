@@ -4,6 +4,7 @@ const { MESSAGES } = require('../constants');
 
 let transporter;
 
+// Lazily create the shared SMTP transport, or return null when SMTP is not configured.
 const getTransporter = () => {
   const { host, port, user, pass } = config.smtp;
   if (!host || !user || !pass) return null;
@@ -18,6 +19,7 @@ const getTransporter = () => {
   return transporter;
 };
 
+// Send a token link by email, logging it only in development when SMTP is unavailable.
 const sendEmail = async ({ user, token, path, subject, text }) => {
   const link = `${config.clientUrl.replace(/\/$/, '')}/${path}/${encodeURIComponent(token)}`;
   const transport = getTransporter();
@@ -38,6 +40,7 @@ const sendEmail = async ({ user, token, path, subject, text }) => {
 };
 
 module.exports = {
+  // Deliver an account email-verification link.
   sendVerificationEmail: (user, token) =>
     sendEmail({
       user,
@@ -46,6 +49,7 @@ module.exports = {
       subject: MESSAGES.EMAIL_VERIFY_SUBJECT,
       text: MESSAGES.EMAIL_VERIFY_TEXT,
     }),
+  // Deliver a password-reset link.
   sendPasswordResetEmail: (user, token) =>
     sendEmail({
       user,

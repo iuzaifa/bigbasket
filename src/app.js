@@ -22,10 +22,16 @@ app.use(cookieParser());
 app.use(limiter.general);
 app.use(API_PREFIX, routes);
 
+// GET http://localhost:5000/api/v1/health
+// Purpose: Check that the API process is responsive. Access: Public; no route-specific middleware.
+// Request: No parameters or body. Success (200): { "status": "ok" }
 app.get(`${API_PREFIX}${ENDPOINTS.HEALTH}`, (req, res) => {
   res.status(200).json({ status: 'ok' });
 });
 
+// GET http://localhost:5000/
+// Purpose: Confirm the service root is responding. Access: Public; no route-specific middleware.
+// Request: No parameters or body. Success (200): { "success": true, "message": "..." }
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,

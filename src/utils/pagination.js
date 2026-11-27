@@ -2,6 +2,7 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 
+// Normalize requested pagination values and calculate the database skip offset.
 const getPagination = ({ page = DEFAULT_PAGE, limit = DEFAULT_LIMIT } = {}) => {
   const parsedPage = Math.max(Number.parseInt(page, 10) || DEFAULT_PAGE, 1);
   const parsedLimit = Math.min(Math.max(Number.parseInt(limit, 10) || DEFAULT_LIMIT, 1), MAX_LIMIT);
@@ -13,6 +14,7 @@ const getPagination = ({ page = DEFAULT_PAGE, limit = DEFAULT_LIMIT } = {}) => {
   };
 };
 
+// Build the pagination metadata returned alongside a page of records.
 const getPaginationMeta = (page, limit, totalItems) => ({
   page,
   limit,

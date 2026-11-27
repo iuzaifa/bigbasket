@@ -6,6 +6,7 @@ mongoose.set('strictQuery', true);
 // Do not buffer queries forever if the DB is down; fail fast instead
 mongoose.set('bufferCommands', false);
 
+// Connect to MongoDB before the server starts accepting API requests.
 const connectDB = async () => {
   try {
     await mongoose.connect(config.db.uri, {
@@ -21,10 +22,14 @@ const connectDB = async () => {
   }
 };
 
+// Log when the MongoDB connection drops unexpectedly.
 mongoose.connection.on('disconnected', () => console.warn('MongoDB disconnected'));
+// Log after Mongoose restores a lost MongoDB connection.
 mongoose.connection.on('reconnected', () => console.log('MongoDB reconnected'));
+// Surface MongoDB connection errors in the server logs.
 mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message));
 
+// Close the Mongoose connection during graceful server shutdown.
 const disconnectDB = async () => {
   await mongoose.connection.close();
   console.log('MongoDB connection closed');

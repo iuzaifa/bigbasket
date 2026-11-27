@@ -58,6 +58,7 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
     toJSON: {
       virtuals: true,
+      // Remove credentials and internal token state from serialized user documents.
       transform: (_doc, ret) => {
         delete ret.password;
         delete ret.refreshTokenHash;
@@ -76,25 +77,25 @@ const userSchema = new mongoose.Schema(
 userSchema.index({ role: 1 });
 userSchema.index({ isActive: 1 });
 
-// Hash password before saving (only when changed)
+// Hash changed passwords and record when an existing user's password was updated.
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 12);
   if (!this.isNew) this.passwordChangedAt = new Date(Date.now() - 1000);
 });
 
-// Compare a plain password with the stored hash
+// Compare a submitted plain-text password with the persisted password hash.
 userSchema.methods.comparePassword = function (plainPassword) {
   return bcrypt.compare(plainPassword, this.password);
 };
 
-// Was the password changed after the JWT was issued?
+// Check whether the account password changed after the access token was issued.
 userSchema.methods.changedPasswordAfter = function (jwtIssuedAt) {
   if (!this.passwordChangedAt) return false;
   return this.passwordChangedAt.getTime() / 1000 > jwtIssuedAt;
 };
 
-// Create a one-time token; store only its hash, return the plain token to email
+// Generate a one-time token, persist its hash and expiry, and return the raw token for email.
 function createToken(doc, hashField, expiresField, minutes) {
   const token = crypto.randomBytes(32).toString('hex');
   doc[hashField] = crypto.createHash('sha256').update(token).digest('hex');
@@ -102,10 +103,12 @@ function createToken(doc, hashField, expiresField, minutes) {
   return token;
 }
 
+// Create a password-reset token that expires after 15 minutes.
 userSchema.methods.createPasswordResetToken = function () {
   return createToken(this, 'passwordResetTokenHash', 'passwordResetExpires', 15);
 };
 
+// Create an email-verification token that expires after 24 hours.
 userSchema.methods.createEmailVerificationToken = function () {
   return createToken(this, 'emailVerificationTokenHash', 'emailVerificationExpires', 24 * 60);
 };

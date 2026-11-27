@@ -4,6 +4,7 @@ const ApiError = require('../utils/ApiError');
 const config = require('../config');
 const { MESSAGES } = require('../constants');
 
+// Convert known application, validation, and database errors into consistent API responses.
 module.exports = (error, req, res, next) => {
   if (res.headersSent) return next(error);
 
@@ -21,10 +22,13 @@ module.exports = (error, req, res, next) => {
     status = 422;
     code = 'VALIDATION_ERROR';
     message = MESSAGES.VALIDATION_ERROR;
-    details = Object.values(error.errors).map((item) => ({
-      field: item.path,
-      message: item.message,
-    }));
+    details = Object.values(error.errors).map(
+      // Expose each failed model field as a concise validation detail.
+      (item) => ({
+        field: item.path,
+        message: item.message,
+      }),
+    );
   } else if (error instanceof mongoose.Error.CastError) {
     status = 400;
     code = 'INVALID_ID';
