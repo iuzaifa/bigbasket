@@ -177,26 +177,76 @@ router.patch(
 - Use `async/await`, not callbacks or long `.then()` chains.
 - Keep functions small and single-purpose. Avoid files over about 300 lines; split them.
 - Name things clearly: `camelCase` for variables and functions, `PascalCase` for classes and models, `UPPER_SNAKE_CASE` for constants and enum objects.
-- No dead code, no leftover `console.log` debugging, no commented-out blocks.
-- Comment only non-obvious logic (the why, not the what).
+- No dead code, no leftover `console.log` debugging, no commented-out code blocks (explanatory comments are required, see **Section 11**).
 - Add JSDoc `@typedef` interfaces for inputs and outputs of services (e.g. `RegisterInput`, `AuthTokens`, `PaginatedResult<T>`).
 
-## 11. Dependencies
+## 11. Code Comments and API Testing Comments (mandatory)
+
+**Goal:** every function is easy to understand, and every API route is easy to find, copy, test, and debug on its own.
+
+### Functions and methods
+
+1. **Every** function and method gets a JSDoc comment. This covers controllers, services, middlewares, utils, helpers, and model methods.
+2. The comment states what the function does (its purpose), plus `@param`, `@returns`, and `@throws` where relevant.
+3. Use inline comments for complex business logic, database queries, and important conditions: explain **why**, not what. Do not comment obvious statements.
+
+### Routes (above every route in `*.routes.js`)
+
+Every route has a comment block directly above it containing:
+
+- HTTP method and the **complete URL** (so it can be pasted into Postman)
+- Purpose of the API
+- Access level (Public / User / Seller / Admin)
+- Middleware chain used (authentication, authorization, validation, upload, rate limit)
+- Expected path params, query params, or request body
+- A sample request body and a sample success response
+- A ready-to-copy `curl` test command
+
+### Example
+
+```js
+/**
+ * POST http://localhost:5000/api/v1/products
+ * Purpose: Create a new product (starts in draft status).
+ * Access: Admin / Seller
+ * Middleware: authenticate → authorize(ADMIN, SELLER) → validate(schema.create)
+ * Request body: { "name": "Organic Tomatoes", "price": 49.5, "categoryId": "<CATEGORY_ID>" }
+ * Success response (201):
+ *   { "success": true, "message": "Product created", "data": { "_id": "...", "name": "Organic Tomatoes", "status": "draft" } }
+ * Test:
+ *   curl -X POST http://localhost:5000/api/v1/products \
+ *     -H "Authorization: Bearer <ACCESS_TOKEN>" \
+ *     -H "Content-Type: application/json" \
+ *     -d '{"name":"Organic Tomatoes","price":49.5,"categoryId":"<CATEGORY_ID>"}'
+ */
+router.post(
+  ENDPOINTS.PRODUCTS.ROOT,
+  authenticate,
+  authorize(ROLE.ADMIN, ROLE.SELLER),
+  validate(schema.create),
+  controller.create,
+);
+```
+
+Note: route comments describe the URL as text, but the code itself must still use `ENDPOINTS` constants, `ROLE` enums, and the project's middleware names (`authenticate`, `authorize`, `validate`).
+
+## 12. Dependencies
 
 - Before adding a package, check whether an installed one already does the job.
 - Install with npm (`npm i` or `npm i -D`). Never edit `node_modules` or `package-lock.json` by hand.
 - Prefer well-maintained, widely used packages. Mention every new dependency in your summary.
 
-## 12. Testing and Verification (required before saying "done")
+## 13. Testing and Verification (required before saying "done")
 
 1. Start the app with `npm run dev`. It must start with no errors.
 2. Test each endpoint you built: the success path plus at least one failure (validation, unauthenticated, forbidden, not found).
 3. Confirm no sensitive field leaks in responses.
 4. Confirm no hardcoded paths, roles, statuses, or messages remain.
-5. Run Prettier and fix any lint errors.
-6. If you cannot run something, say so clearly. Never claim it works without testing.
+5. Confirm every function has JSDoc and every route has its test comment block.
+6. Run Prettier and fix any lint errors.
+7. If you cannot run something, say so clearly. Never claim it works without testing.
 
-## 13. How the AI Should Work
+## 14. How the AI Should Work
 
 - **Read first:** this file, `FOLDER.STRUCTURE.MD`, and the existing code in the module before changing anything.
 - **Reuse, don't duplicate:** use existing utils, middlewares, constants, and enums.
@@ -208,7 +258,7 @@ router.patch(
 - **Be honest:** report errors, trade-offs, and assumptions plainly.
 - **Be concise in summaries:** list files created or changed, how to run and test, and decisions I should review.
 
-## 14. Definition of Done
+## 15. Definition of Done
 
 A task is done only when all of these are true:
 
@@ -217,42 +267,7 @@ A task is done only when all of these are true:
 - [ ] Middlewares applied (`authenticate`, `authorize`, `validate`, rate limits where needed)
 - [ ] Errors flow through `ApiError` and `errorHandler`
 - [ ] No secrets or sensitive fields exposed
+- [ ] Every function has a JSDoc comment and every route has a copy-ready test comment (Section 11)
 - [ ] Tested and running without errors
 - [ ] Prettier applied
 - [ ] Summary written
-
-### Code Comments & API Testing Requirements
-
-1. Add clear and meaningful comments above every function and method, including controllers, services, middleware, utility functions, database operations and helper methods.
-2. Explain the purpose of each function and what it does.
-3. Add comments in route files explaining the purpose of each API endpoint.
-4. For every API route, include:
-   - HTTP method.
-   - API endpoint URL.
-   - Purpose of the API.
-   - Required middleware (authentication, authorization, validation, etc.).
-   - Expected request parameters or body.
-5. Include the complete API URL in route comments so I can easily copy and test it in Postman.
-6. Add sample request bodies and expected responses wherever applicable.
-7. Use comments to explain complex business logic, database queries and important conditions.
-8. Avoid unnecessary comments for obvious code statements. Comments should be meaningful and useful for understanding and testing the application.
-
-**Example:**
-
-```javascript
-// POST: http://localhost:5000/api/v1/........
-// Purpose: Create a new product.
-// Access: Admin only.
-// Middleware: Authentication + Admin Authorization + Request Validation.
-// Request Body: Product details.
-
-router.post(
-    API_PATHS.PRODUCTS.BASE,
-    authMiddleware,
-    roleMiddleware(ROLES.ADMIN),
-    validateProduct,
-    productController.createProduct
-);
-```
-
-**Goal:** Every function should be easy to understand, and every API route should be easy to locate, copy, test and debug independently.

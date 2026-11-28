@@ -36,7 +36,13 @@ module.exports = (error, req, res, next) => {
   } else if (error?.code === 11000) {
     status = 409;
     code = 'CONFLICT';
-    message = MESSAGES.EMAIL_ALREADY_EXISTS;
+    if (error.keyPattern?.slug) {
+      message = MESSAGES.SLUG_ALREADY_EXISTS;
+    } else if (error.keyPattern?.['variants.sku']) {
+      message = MESSAGES.SKU_ALREADY_EXISTS;
+    } else {
+      message = MESSAGES.EMAIL_ALREADY_EXISTS;
+    }
   } else if (error?.type === 'entity.parse.failed') {
     status = 400;
     code = 'INVALID_JSON';
@@ -48,7 +54,7 @@ module.exports = (error, req, res, next) => {
   }
 
   const response = { success: false, status, error: code, message };
-  if (details) response.details = details;
+  if (details) response.data = details;
   if (!config.isProduction) {
     if (status === 500) response.details = [{ field: 'server', message: error.message }];
   }

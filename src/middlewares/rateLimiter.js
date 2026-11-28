@@ -19,4 +19,5 @@ module.exports = {
   login: createLimiter(10),
   passwordReset: createLimiter(5),
   emailVerification: createLimiter(5),
+  imageUpload: createLimiter(20),
 };

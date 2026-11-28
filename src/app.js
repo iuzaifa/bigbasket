@@ -19,6 +19,7 @@ app.use(compression());
 if (config.env === 'development') app.use(morgan('dev'));
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
+app.use('/uploads', express.static('uploads'));
 app.use(limiter.general);
 app.use(API_PREFIX, routes);
 

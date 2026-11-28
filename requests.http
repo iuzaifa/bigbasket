@@ -1,0 +1,103 @@
+@baseUrl=http://localhost:5000/api/v1
+@token=
+@productId=
+@variantId=
+@imageId=
+
+### List products
+GET {{baseUrl}}/products?page=1&limit=20
+
+### Create product
+POST {{baseUrl}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Organic Tomatoes",
+  "price": 49.5,
+  "categoryId": "<CATEGORY_ID>"
+}
+
+### Get product
+GET {{baseUrl}}/products/{{productId}}
+
+### Replace product
+PUT {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Organic Tomatoes",
+  "price": 49.5,
+  "categoryId": "<CATEGORY_ID>"
+}
+
+### Update product
+PATCH {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "price": 55
+}
+
+### Delete product
+DELETE {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{token}}
+
+### Update product status
+PATCH {{baseUrl}}/products/{{productId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "published"
+}
+
+### Upload product images
+POST {{baseUrl}}/products/{{productId}}/images
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=upload
+
+--upload
+Content-Disposition: form-data; name="images"; filename="photo.jpg"
+Content-Type: image/jpeg
+
+< ./photo.jpg
+--upload--
+
+### Delete product image
+DELETE {{baseUrl}}/products/{{productId}}/images/{{imageId}}
+Authorization: Bearer {{token}}
+
+### List variants
+GET {{baseUrl}}/products/{{productId}}/variants
+
+### Create variant
+POST {{baseUrl}}/products/{{productId}}/variants
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "sku": "TOMATO-L",
+  "attributes": {
+    "size": "L"
+  },
+  "price": 49.5
+}
+
+### Get variant
+GET {{baseUrl}}/products/{{productId}}/variants/{{variantId}}
+
+### Update variant
+PATCH {{baseUrl}}/products/{{productId}}/variants/{{variantId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "price": 55
+}
+
+### Delete variant
+DELETE {{baseUrl}}/products/{{productId}}/variants/{{variantId}}
+Authorization: Bearer {{token}}

@@ -43,6 +43,15 @@ const ENDPOINTS = Object.freeze({
     BY_ID: '/users/:userId',
     STATUS: '/users/:userId/status',
   }),
+  PRODUCTS: Object.freeze({
+    ROOT: '/',
+    BY_ID: '/:productId',
+    STATUS: '/:productId/status',
+    IMAGES: '/:productId/images',
+    IMAGE_BY_ID: '/:productId/images/:imageId',
+    VARIANTS: '/:productId/variants',
+    VARIANT_BY_ID: '/:productId/variants/:variantId',
+  }),
 });
 
 module.exports = { API_PREFIX, BASE_PATHS, ENDPOINTS, PATHS: BASE_PATHS };

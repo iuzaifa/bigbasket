@@ -3,8 +3,15 @@ const ApiError = require('../utils/ApiError');
 const { MESSAGES } = require('../constants');
 const { verifyAccessToken } = require('../utils/token');
 
-// Validate the bearer access token, reload its active user, and attach that user to the request.
-module.exports = async (req, res, next) => {
+/**
+ * Validate a bearer access token and attach the active user.
+ * @param {import('express').Request} req Express request.
+ * @param {import('express').Response} res Express response.
+ * @param {import('express').NextFunction} next Express next function.
+ * @returns {Promise<void>}
+ * @throws {ApiError} When authentication fails.
+ */
+const authenticate = async (req, res, next) => {
   let payload;
   try {
     const authorization = req.get('authorization') || '';
@@ -34,3 +41,33 @@ module.exports = async (req, res, next) => {
     return next(error);
   }
 };
+
+/**
+ * Optionally authenticate a valid bearer token while allowing anonymous requests.
+ * Invalid or absent tokens continue without attaching req.user.
+ * @param {import('express').Request} req Express request.
+ * @param {import('express').Response} res Express response.
+ * @param {import('express').NextFunction} next Express next function.
+ * @returns {Promise<void>}
+ */
+const optionalAuthenticate = async (req, res, next) => {
+  const authorization = req.get('authorization') || '';
+  const [scheme, token] = authorization.split(' ');
+  if (scheme !== 'Bearer' || !token) return next();
+
+  try {
+    const payload = verifyAccessToken(token);
+    if (!payload.sub || payload.type !== 'access') return next();
+    const user = await User.findById(payload.sub).select('+passwordChangedAt');
+    if (!user || user.isActive === false || user.changedPasswordAfter(payload.iat || 0)) {
+      return next();
+    }
+    req.user = user;
+    return next();
+  } catch (_error) {
+    return next();
+  }
+};
+
+module.exports = authenticate;
+module.exports.optionalAuthenticate = optionalAuthenticate;

@@ -10,6 +10,29 @@ if (missing.length > 0) {
   throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
 }
 
+const cloudinary = {
+  cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+  apiKey: process.env.CLOUDINARY_API_KEY || '',
+  apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+};
+
+const missingCloudinary = ['cloudName', 'apiKey', 'apiSecret'].filter(
+  // Report unavailable Cloudinary credentials by setting name in production.
+  (key) => !cloudinary[key],
+);
+if ((process.env.NODE_ENV || 'development') === 'production' && missingCloudinary.length > 0) {
+  const names = {
+    cloudName: 'CLOUDINARY_CLOUD_NAME',
+    apiKey: 'CLOUDINARY_API_KEY',
+    apiSecret: 'CLOUDINARY_API_SECRET',
+  };
+  throw new Error(
+    `Missing required Cloudinary environment variables: ${missingCloudinary
+      .map((key) => names[key])
+      .join(', ')}`,
+  );
+}
+
 module.exports = Object.freeze({
   env: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
@@ -35,4 +58,5 @@ module.exports = Object.freeze({
     pass: process.env.SMTP_PASS || '',
     from: process.env.EMAIL_FROM || '',
   },
+  cloudinary,
 });
